@@ -1,10 +1,10 @@
-"""Re-judge a dumped evaluation (val_gen/<EXP>/<step>.jsonl) with the LLM judge, offline.
+"""Re-judge a dumped evaluation (val_gen/<RUN_NAME>/<step>.jsonl) with the LLM judge, offline.
 
 Reports, overall and per source benchmark:
   strict acc   = the training reward's notion (judge only if format == 1, else 0)
   lenient acc  = judge any <answer> text regardless of format (how much is lost to format alone)
   rule-vs-LLM agreement on the strictly judged answers (how noisy the cheap rule judge is)
-Usage: JUDGE_MODE=llm python rescore_eval.py val_gen/<EXP>/0.jsonl
+Usage: JUDGE_MODE=llm python rescore_eval.py val_gen/<RUN_NAME>/0.jsonl
 """
 import collections
 import concurrent.futures

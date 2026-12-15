@@ -36,8 +36,8 @@ plt.rcParams["axes.unicode_minus"] = False
 BLUE, ORANGE, AQUA, YELLOW, VIOLET = "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#6250d6"
 RAMP = ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#104281"]
 SURFACE, INK, INK2, MUTED, GRID, AXIS = "#fcfcfb", "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
-RUNS = [("orig", "基线：原奖励", "基线", BLUE), ("nosearch", "E1：去掉搜索次数奖励", "E1", ORANGE),
-        ("calib", "E2：校准奖励（弃答 > 答错）", "E2", AQUA), ("drgrpo", "E3：原奖励，优势不除组内 std", "E3", YELLOW)]
+RUNS = [("orig", "基线：原奖励", "基线", BLUE), ("nosearch", "移除搜索次数奖励", "无搜索奖励", ORANGE),
+        ("calib", "校准弃答奖励", "弃答校准", AQUA), ("drgrpo", "关闭组内标准差归一化", "无标准化", YELLOW)]
 
 val = pd.read_csv(f"{M}/val_by_step.csv")
 train = pd.read_csv(f"{M}/train_by_step.csv")
@@ -155,7 +155,7 @@ ax1.set_xticks(range(len(ex)), [f"{int(n)} 次\n{s:.2f}" for n, s in zip(ex.sear
 raw = ex.adv_raw
 ax1.text(0.03, 0.62, f"组内 std 只有 {ex.score.std():.4f}，除以它把 0.02 的分差放大成 ±1 量级的优势：\n"
                      "只多搜一次，就拿到和\"答对 vs 答错\"同量级的梯度信号。\n"
-                     f"不除 std（E3）时，同一组的优势只有 {raw.min():+.3f} / {raw.max():+.3f}。",
+                     f"不除组内标准差时，同一组的优势只有 {raw.min():+.3f} / {raw.max():+.3f}。",
          transform=ax1.transAxes, ha="left", va="top", fontsize=8.5, color=INK2, linespacing=1.6)
 ax1.set_ylim(-0.9, 3.1)
 
@@ -171,7 +171,7 @@ end_labels(ax2, labels, gap=(hi - lo) * 0.06)
 ax2.set_xlim(0, 118)
 ax2.annotate("基线：搜索项被 std 放大", (57, 3.26), xytext=(66, 3.38), fontsize=8, color=INK2,
              arrowprops=dict(arrowstyle="-", color=AXIS, lw=0.6))
-ax2.annotate("E2：先搜满 5 次再弃答", (24, 2.86), xytext=(4, 3.05), fontsize=8, color=INK2,
+ax2.annotate("校准奖励下先搜索再弃答", (24, 2.86), xytext=(4, 3.05), fontsize=8, color=INK2,
              arrowprops=dict(arrowstyle="-", color=AXIS, lw=0.6))
 ax2.set_ylim(1.25, 3.5)
 ax2.legend(frameon=False, fontsize=8.5, labelcolor=INK2, loc="upper left", bbox_to_anchor=(0, -0.16), ncol=2)
@@ -181,8 +181,8 @@ plt.close(fig)
 
 # ---- fig4/fig5: full test set (needs all six evals) ---------------------------------------------------------------
 test = pd.read_csv(f"{M}/test_full.csv")
-MODELS = [("sft", 0, "SFT 起点"), ("orig", 100, "基线 @100"), ("nosearch", 50, "E1 @50"), ("calib", 50, "E2 @50"),
-          ("drgrpo", 50, "E3 @50")]
+MODELS = [("sft", 0, "SFT 起点"), ("orig", 100, "基线 @100"), ("nosearch", 50, "无搜索奖励 @50"), ("calib", 50, "弃答校准 @50"),
+          ("drgrpo", 50, "无标准化 @50")]
 if len(test[test.source == "ALL"]) < len(MODELS):
     print("full-test evals incomplete -> fig4/fig5 skipped")
     sys.exit(0)

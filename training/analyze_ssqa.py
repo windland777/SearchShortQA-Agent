@@ -8,7 +8,7 @@ Per dump file (= training step or validation round), measures the things the rew
 Accuracy is NOT recomputed here (needs the judge); it is read from the dump's `score` via the reward weights only
 when --acc_from_score is set.
 
-Usage: python analyze_ssqa.py rollouts/<EXP> [--every 5] [--show 2]
+Usage: python analyze_ssqa.py rollouts/<RUN_NAME> [--every 5] [--show 2]
 """
 import argparse
 import glob

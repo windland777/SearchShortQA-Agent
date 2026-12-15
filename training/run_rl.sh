@@ -2,11 +2,12 @@
 # SearchShortQA GRPO on a single RTX 5090 Laptop (24GB): multi-turn search agent, LoRA, vLLM async server.
 #
 # Async vLLM stops at </google_search>. Apply the rollout and search patches for this protocol.
-# Usage:  EXP=<name> [MODEL=..] [STEPS=..] [BS=..] [N=..] bash run_rl.sh [extra hydra overrides]
+# Usage:  RUN_NAME=<name> [MODEL=..] [STEPS=..] [BS=..] [N=..] bash run_rl.sh [extra hydra overrides]
 set -x
 WORK_DIR=$(cd "$(dirname "$0")" && pwd)
 MODEL=${MODEL:-$HOME/models/Qwen3-1.7B}
-EXP=${EXP:?set EXP}
+RUN_NAME=${RUN_NAME:-${EXP:-}}
+RUN_NAME=${RUN_NAME:?set RUN_NAME}
 STEPS=${STEPS:-100}
 BS=${BS:-16}            # questions per step
 N=${N:-8}               # samples per question (GRPO group size)
@@ -30,7 +31,7 @@ PARAM_OFFLOAD=${PARAM_OFFLOAD:-True}
 export HYDRA_FULL_ERROR=1
 export VLLM_USE_V1=1
 export TOKENIZERS_PARALLELISM=false
-export TENSORBOARD_DIR=$WORK_DIR/tb/$EXP
+export TENSORBOARD_DIR=$WORK_DIR/tb/$RUN_NAME
 export VERL_ROLLOUT_STOP="</google_search>"
 export SEARCH_CACHE_PATH=${SEARCH_CACHE_PATH:-$WORK_DIR/cache/search.sqlite}
 export SEARCH_BACKEND=${SEARCH_BACKEND:-yandex}   # measured: yandex 13.6 q/s; ddgs hard-disables bing; auto wastes time on blocked engines
@@ -54,8 +55,8 @@ AGENT_WORKERS=${AGENT_WORKERS:-1}   # each agent-loop worker process costs ~1.4G
 # LoRA (punica) kernels crashed on the huge batch ("Pointer argument ... cpu tensor?" / "CUDA error: invalid
 # argument"). The KV cache (~100k tokens) cannot hold more than ~25-60 such sequences anyway.
 MAX_SEQS=${MAX_SEQS:-64}
-# host-memory sampler (one line / 30s) -> mem_$EXP.log, stops with the run
-( while true; do echo "$(date +%T) $(free -m | awk '/Mem:/{printf "used=%dM avail=%dM", $3, $7}') $(free -m | awk '/Swap:/{printf "swap=%dM", $3}')"; sleep 30; done ) > $WORK_DIR/mem_$EXP.log 2>&1 &
+# host-memory sampler (one line / 30s) -> mem_$RUN_NAME.log, stops with the run
+( while true; do echo "$(date +%T) $(free -m | awk '/Mem:/{printf "used=%dM avail=%dM", $3, $7}') $(free -m | awk '/Swap:/{printf "swap=%dM", $3}')"; sleep 30; done ) > $WORK_DIR/mem_$RUN_NAME.log 2>&1 &
 MEM_PID=$!
 trap "kill $MEM_PID 2>/dev/null" EXIT
 
@@ -118,10 +119,10 @@ python3 -m verl.trainer.main_ppo \
     trainer.critic_warmup=0 \
     trainer.logger='["console","tensorboard"]' \
     trainer.project_name=SearchShortQA-local \
-    trainer.experiment_name=$EXP \
-    trainer.default_local_dir=$HOME/ckpts/ssqa/$EXP \
-    trainer.rollout_data_dir=$WORK_DIR/rollouts/$EXP \
-    trainer.validation_data_dir=$WORK_DIR/val_gen/$EXP \
+    trainer.experiment_name=$RUN_NAME \
+    trainer.default_local_dir=$HOME/ckpts/ssqa/$RUN_NAME \
+    trainer.rollout_data_dir=$WORK_DIR/rollouts/$RUN_NAME \
+    trainer.validation_data_dir=$WORK_DIR/val_gen/$RUN_NAME \
     trainer.n_gpus_per_node=1 \
     trainer.nnodes=1 \
     trainer.save_freq=25 \

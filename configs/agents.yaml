@@ -14,7 +14,7 @@ agents:
     system_prompt: prompts/ssqa_system.txt
     user_template: prompts/ssqa_user.txt
 
-  ssqa-calib:                     # + RL with the calibrated reward (E2 calib@50), as an UNMERGED LoRA on the same server
+  ssqa-calib:                     # + RL with the calibrated reward (calibrated reward, step 50), as an UNMERGED LoRA on the same server
     protocol: tag
     base_url: http://127.0.0.1:8000/v1
     model: ssqa-calib

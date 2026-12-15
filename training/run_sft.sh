@@ -2,17 +2,18 @@
 # SFT (cold start) for the search agent: Qwen3-1.7B + LoRA on 3k search trajectories, single 5090.
 # Loss only on assistant turns (verl MultiTurnSFTDataset); tool responses are context, not targets.
 #
-# Usage: EXP=sft-1.7b [MODEL=..] [EPOCHS=2] [LR=1e-4] bash run_sft.sh
+# Usage: RUN_NAME=sft-1.7b [MODEL=..] [EPOCHS=2] [LR=1e-4] bash run_sft.sh
 set -x
 WORK_DIR=$(cd "$(dirname "$0")" && pwd)
 MODEL=${MODEL:-$HOME/models/Qwen3-1.7B}
-EXP=${EXP:?set EXP}
+RUN_NAME=${RUN_NAME:-${EXP:-}}
+RUN_NAME=${RUN_NAME:?set RUN_NAME}
 EPOCHS=${EPOCHS:-2}
 LR=${LR:-1e-4}            # LoRA: ~10x the full-FT learning rate
 LORA=${LORA:-64}
 BS=${BS:-16}
 
-export TENSORBOARD_DIR=$WORK_DIR/tb/$EXP
+export TENSORBOARD_DIR=$WORK_DIR/tb/$RUN_NAME
 cd $WORK_DIR
 torchrun --standalone --nnodes=1 --nproc_per_node=1 -m verl.trainer.fsdp_sft_trainer \
     data.train_files=$WORK_DIR/data/sft_train.parquet \
@@ -34,9 +35,9 @@ torchrun --standalone --nnodes=1 --nproc_per_node=1 -m verl.trainer.fsdp_sft_tra
     optim.lr_scheduler=cosine \
     optim.warmup_steps_ratio=0.05 \
     use_remove_padding=True \
-    trainer.default_local_dir=$HOME/ckpts/ssqa/$EXP \
+    trainer.default_local_dir=$HOME/ckpts/ssqa/$RUN_NAME \
     trainer.project_name=SearchShortQA-local \
-    trainer.experiment_name=$EXP \
+    trainer.experiment_name=$RUN_NAME \
     trainer.logger='["console","tensorboard"]' \
     trainer.total_epochs=$EPOCHS \
     trainer.save_freq=-1 \

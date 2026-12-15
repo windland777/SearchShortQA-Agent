@@ -38,6 +38,4 @@ wandb/
 **/results/*
 !**/results/metrics.csv
 !**/results/metrics.json
-!**/results/e10_metrics.json
-!**/results/e11_metrics.json
 !**/results/threshold_sensitivity.csv

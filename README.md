@@ -12,7 +12,7 @@
 python verify.py
 ```
 
-## 实验结果
+## 测试集表现
 
 1,012 道测试题采用贪心解码。已作答准确率的分母剔除弃答题，总体准确率的分母为全部测试题。
 
@@ -24,7 +24,7 @@ python verify.py
 
 ![回答、弃答与错误的分布](figures/fig4_test_outcomes.png)
 
-- **重复搜索**　在一组回答都正确时，检索次数会主导组内奖励差异。分别去掉搜索次数奖励、关闭组内标准差归一化后，重复搜索现象均减弱。[消融曲线](figures/fig3_search_mechanism.png)
+- **重复搜索**　在一组回答都正确时，检索次数会主导组内奖励差异。分别去掉搜索次数奖励、关闭组内标准差归一化后，重复搜索现象均减弱。[搜索次数曲线](figures/fig3_search_mechanism.png)
 - **弃答校准**　对格式错误、答错、弃答、答对分别给 0、0.3、0.4、1 分。校准后已作答准确率提高 6.0 个百分点，弃答率也增加了 9.3 个百分点。总体准确率未显著改善。[完整统计](metrics/test_full.csv) · [配对检验](metrics/bootstrap_vs_sft.csv)
 
 ## 仓库结构
@@ -57,11 +57,11 @@ Web 界面可通过 `uvicorn app.server:app --host 127.0.0.1 --port 7860` 启动
 
 ## 训练说明
 
-实验使用 PyTorch 2.7.1、vLLM 0.10.0、Transformers 4.57.1 和含多轮搜索工具的 verl 0.6.0 环境。应用与训练分开安装。训练依赖自定义 CustomSearchTool、匹配的 [verl 补丁](patches/)、训练数据与 SFT 权重。准备好后可从 training/ 启动校准实验。
+训练使用 PyTorch 2.7.1、vLLM 0.10.0、Transformers 4.57.1 和含多轮搜索工具的 verl 0.6.0 环境。应用与训练分开安装。训练依赖自定义 CustomSearchTool、匹配的 [verl 补丁](patches/)、训练数据与 SFT 权重。准备好后可从 training/ 启动校准奖励训练。
 
 ```bash
 cd training
-EXP=calib MODEL="$HOME/models/Qwen3-1.7B-ssqa-sft" STEPS=50 \
+RUN_NAME=calib MODEL="$HOME/models/Qwen3-1.7B-ssqa-sft" STEPS=50 \
   REWARD=search_reward_v2.py bash run_rl.sh +custom_reward_function.reward_kwargs.variant=calib
 ```
 
