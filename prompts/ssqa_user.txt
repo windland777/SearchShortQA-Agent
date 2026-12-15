@@ -1,0 +1,2 @@
+Question: {question}
+Give a short answer supported by retrieved sources.

@@ -1,0 +1,27 @@
+--- a/verl/tools/search_utils/utils.py
++++ b/verl/tools/search_utils/utils.py
+@@ -1,3 +1,4 @@
++import os
+ import uuid
+ import time
+ from concurrent.futures import ThreadPoolExecutor
+@@ -58,15 +59,15 @@
+ def ddgs_search(queries, top_k=5, ddgs_backend='auto'):
+     def ddgs_single_search(query):
+         for i in range(5):
+-            with DDGS(timeout=180) as _ddgs:
++            with DDGS(timeout=int(os.getenv("SEARCH_TIMEOUT", "20"))) as _ddgs:  # [SSQA-PATCH-BACKEND] was 180s
+                 try:
+                     single_result = _ddgs.text(
+                         query,
+                         region="us-en",
+-                        safesearch="off",
+-                        max_results=10,
++                        safesearch="moderate",  # [SSQA-PATCH-SAFESEARCH] benchmarked setting
++                        max_results=top_k,  # [SSQA-PATCH-BACKEND] was 10 (only top_k are kept; extra results may need a 2nd page request)
+                         timelimit=None,
+-                        ddgs_backend=ddgs_backend
++                        backend=ddgs_backend  # [SSQA-PATCH-BACKEND] author passed ddgs_backend=, silently ignored by ddgs (**kwargs)
+                     )
+                     single_result = [{'query': query, **x} for x in single_result]
+                     return single_result

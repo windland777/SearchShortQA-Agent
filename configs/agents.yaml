@@ -1,0 +1,51 @@
+# Named agent configurations. `protocol: tag` = the SearchShortQA model's own <google_search> format (raw completions,
+# token-exact); `protocol: fc` = structured tool calls. Prices are CNY per 1M tokens (hit / miss / out).
+defaults:
+  mcp_url: http://127.0.0.1:8765/mcp
+  tool_timeout: 30
+  tool_retries: 0
+
+agents:
+  ssqa-sft:                       # our SFT model (SearchShortQA), served by serve/serve_vllm.sh ssqa
+    protocol: tag
+    base_url: http://127.0.0.1:8000/v1
+    model: ssqa-sft
+    tokenizer: ~/models/Qwen3-1.7B-ssqa-sft
+    system_prompt: prompts/ssqa_system.txt
+    user_template: prompts/ssqa_user.txt
+
+  ssqa-calib:                     # + RL with the calibrated reward (E2 calib@50), as an UNMERGED LoRA on the same server
+    protocol: tag
+    base_url: http://127.0.0.1:8000/v1
+    model: ssqa-calib
+    tokenizer: ~/models/Qwen3-1.7B-ssqa-sft
+    system_prompt: prompts/ssqa_system.txt
+    user_template: prompts/ssqa_user.txt
+
+  qwen3-fc:                       # untrained Qwen3-1.7B with native function calling (serve/serve_vllm.sh base)
+    protocol: fc
+    base_url: http://127.0.0.1:8001/v1
+    model: qwen3-1.7b
+    system_prompt: prompts/fc_system.txt
+    user_template: prompts/ssqa_user.txt
+    max_tokens: 4096
+
+  qwen3-fc-forced:                # same, but the runtime searches the question first (synthetic first tool call)
+    protocol: fc
+    base_url: http://127.0.0.1:8001/v1
+    model: qwen3-1.7b
+    system_prompt: prompts/fc_system.txt
+    user_template: prompts/ssqa_user.txt
+    max_tokens: 4096
+    require_first_tool: true
+
+  deepseek-fc:                    # DeepSeek API (thinking off), function calling
+    protocol: fc
+    base_url: https://api.deepseek.com
+    model: deepseek-flash
+    api_key_file: ~/.secrets/deepseek_key
+    price: {hit: 0.2, miss: 2.0, out: 3.0}
+    extra_body: {thinking: {type: disabled}}
+    max_concurrency: 16
+    system_prompt: prompts/fc_system.txt
+    user_template: prompts/ssqa_user.txt

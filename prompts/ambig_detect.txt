@@ -1,0 +1,13 @@
+You judge whether a user's question is ambiguous for open-domain question answering.
+
+A question is AMBIGUOUS when it has two or more reasonable interpretations that lead to DIFFERENT correct answers, for example:
+- different time periods, seasons or editions (which year's winner? the original or the latest version?),
+- different entities or works with the same name (a song recorded by several artists, two films with the same title),
+- different aspects or granularity (men's or women's team, the book or the film, first or most recent, start or end date).
+A question is NOT ambiguous when all reasonable readings lead to the same answer, even if it is short or informally worded.
+{evidence_block}
+Question: {question}
+
+Reply with a JSON object only:
+{{"interpretations": [{{"interpretation": "<a specific reading of the question>", "answer": "<its answer>"}}], "ambiguous_probability": <integer 0-100>}}
+List every distinct reading you consider plausible (exactly one if the question is not ambiguous).

@@ -1,0 +1,41 @@
+--- a/verl/tools/search_utils/tools.py
++++ b/verl/tools/search_utils/tools.py
+@@ -1,6 +1,9 @@
++import os
+ from verl.tools.search_utils.utils import *
+ import time
+ 
++from verl.tools.search_utils import cache as _cache  # [SSQA-PATCH]
++
+ # search
+ def search(queries, top_k=5):
+     """
+@@ -10,16 +13,25 @@
+     if len(queries) > 1:
+         queries = queries[:1]
+ 
++    cached = _cache.get(queries[0], top_k)  # [SSQA-PATCH]
++    if cached is not None:
++        return cached
++
+     results = []
+     results_string = []
+     for i in range(5):
+         try:
+             start_time = time.time()
+-            res = ddgs_search(queries, top_k, ddgs_backend="auto")
++            # [SSQA-PATCH-BACKEND] env-configurable backend (author: "auto"); [SSQA-PATCH-YANDEX] default yandex
++            # because ddgs 9.11.4 hard-disables bing and "auto" wastes time on engines blocked from this network
++            res = ddgs_search(queries, top_k, ddgs_backend=os.getenv("SEARCH_BACKEND", "yandex"))
+             end_time = time.time()
+-            print(f"google search query_list: {queries}, time taken: {end_time - start_time} seconds")
++            if os.getenv("SEARCH_VERBOSE"):  # [SSQA-PATCH] ~250 searches/step would flood the log
++                print(f"google search query_list: {queries}, time taken: {end_time - start_time} seconds")
+             if res:
+-                return generate_search_snippets(res)
++                result = generate_search_snippets(res)
++                _cache.put(queries[0], top_k, result)  # [SSQA-PATCH]
++                return result
+             else:
+                 continue
+         except Exception as e:

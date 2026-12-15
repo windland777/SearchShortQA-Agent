@@ -1,0 +1,101 @@
+--- a/verl/workers/rollout/vllm_rollout/vllm_async_server.py
++++ b/verl/workers/rollout/vllm_rollout/vllm_async_server.py
+@@ -17,6 +17,7 @@
+ import logging
+ import os
+ import pickle
++import uuid  # [SSQA-PATCH-REQID]
+ from pprint import pprint
+ from typing import Any, Callable, Optional
+ 
+@@ -46,6 +47,9 @@
+ from verl.workers.rollout.replica import RolloutMode, RolloutReplica, TokenOutput
+ from verl.workers.rollout.utils import get_free_port, run_unvicorn
+ from verl.workers.rollout.vllm_rollout import vLLMAsyncRollout
++# [SSQA-PATCH]
++from vllm.lora.request import LoRARequest
++from verl.workers.rollout.vllm_rollout.vllm_rollout_spmd import VERL_LORA_INT_ID, VERL_LORA_NAME, VERL_LORA_PATH
+ 
+ logger = logging.getLogger(__file__)
+ logger.setLevel(logging.INFO)
+@@ -223,6 +227,9 @@
+             "override_generation_config": json.dumps(override_generation_config),
+             **engine_kwargs,
+         }
++        # [SSQA-PATCH] the engine must know LoRA exists, otherwise requests cannot reference the policy adapter
++        if self.model_config.lora_rank > 0:
++            args.update({"enable_lora": True, "max_loras": 1, "max_lora_rank": self.model_config.lora_rank})
+         if self.config.expert_parallel_size > 1:
+             assert self.gpus_per_node % self.config.tensor_model_parallel_size == 0, (
+                 "gpus_per_node should be divisible by tensor_model_parallel_size"
+@@ -349,12 +356,26 @@
+         max_tokens = self.config.max_model_len - len(prompt_ids)
+         sampling_params["logprobs"] = 0 if sampling_params.pop("logprobs", False) else None
+         sampling_params.setdefault("repetition_penalty", self.config.get("repetition_penalty", 1.0))
++        # [SSQA-PATCH] stop right after a tool call (based on the upstream SGLang stop condition)
++        stop = os.getenv("VERL_ROLLOUT_STOP")
++        if stop:
++            sampling_params.setdefault("stop", stop.split("||"))
++            sampling_params.setdefault("include_stop_str_in_output", True)
+         sampling_params = SamplingParams(max_tokens=max_tokens, **sampling_params)
+         prompt_ids = _qwen2_5_vl_dedup_image_tokens(prompt_ids, self.model_config.processor)
+         prompt = TokensPrompt(
+             prompt_token_ids=prompt_ids, multi_modal_data={"image": image_data} if image_data else None
+         )
+-        generator = self.engine.generate(prompt=prompt, sampling_params=sampling_params, request_id=request_id)
++        lora_request = (  # [SSQA-PATCH] use the policy LoRA loaded by the worker
++            LoRARequest(lora_name=VERL_LORA_NAME, lora_int_id=VERL_LORA_INT_ID, lora_path=VERL_LORA_PATH)
++            if self.model_config.lora_rank > 0 else None
++        )
++        generator = self.engine.generate(
++            prompt=prompt, sampling_params=sampling_params, lora_request=lora_request,
++            # [SSQA-PATCH-REQID] unique engine id per call: the agent loop reuses one id for all turns of a
++            # trajectory, and a delayed stop-string abort for turn k would otherwise hit turn k+1
++            request_id=f"{request_id}-{uuid.uuid4().hex[:8]}"
++        )
+ 
+         # Get final response
+         final_res: Optional[RequestOutput] = None
+@@ -366,12 +387,15 @@
+         log_probs = None
+         if sampling_params.logprobs is not None:
+             log_probs = [logprobs[token_ids[i]].logprob for i, logprobs in enumerate(final_res.outputs[0].logprobs)]
+-        return TokenOutput(token_ids=token_ids, log_probs=log_probs)
++        # [SSQA-PATCH] the custom agent loop re-encodes output.text (it was written against SGLang, which returns text)
++        return TokenOutput(token_ids=token_ids, log_probs=log_probs, text=final_res.outputs[0].text)
+ 
+     async def wake_up(self):
+         if self.rollout_mode == RolloutMode.HYBRID:
+             # Call all workers to switch between trainer mode and rollout mode.
+             await asyncio.gather(*[worker.wake_up.remote() for worker in self.workers])
++            if self.node_rank == 0 and self.model_config.lora_rank > 0:  # [SSQA-PATCH] health check
++                print(f"[LORA-DEBUG][server] engine sees loras: {await self.engine.list_loras()}", flush=True)
+         elif self.rollout_mode == RolloutMode.COLOCATED:
+             # Directly call engine to wake up without sync weights.
+             if self.node_rank == 0:
+@@ -379,9 +403,25 @@
+         elif self.rollout_mode == RolloutMode.STANDALONE:
+             logger.info("skip wake_up in standalone mode")
+ 
++    async def _drain_requests(self, timeout: float = 120.0):
++        # [SSQA-PATCH-DRAIN] never put the engine to sleep while requests are still executing
++        op = self.engine.output_processor
++        n0 = op.get_num_unfinished_requests()
++        if n0 == 0:
++            return
++        print(f"[SSQA-DRAIN] {n0} requests still unfinished at sleep(); waiting up to {timeout:.0f}s", flush=True)
++        t0 = asyncio.get_event_loop().time()
++        while op.has_unfinished_requests() and asyncio.get_event_loop().time() - t0 < timeout:
++            await asyncio.sleep(0.5)
++        left = list(op.request_states.keys())
++        for rid in left:
++            await self.engine.abort(rid)
++        print(f"[SSQA-DRAIN] drained after {asyncio.get_event_loop().time() - t0:.1f}s, aborted {len(left)}", flush=True)
++
+     async def sleep(self):
+         if self.rollout_mode == RolloutMode.HYBRID:
+             if self.node_rank == 0:
++                await self._drain_requests()
+                 await self.engine.reset_prefix_cache()
+             await asyncio.gather(*[worker.sleep.remote() for worker in self.workers])
+         elif self.rollout_mode == RolloutMode.COLOCATED:

@@ -1,0 +1,14 @@
+--- a/verl/experimental/agent_loop/agent_loop.py
++++ b/verl/experimental/agent_loop/agent_loop.py
+@@ -688,8 +688,9 @@
+                 # result = await self.reward_manager_worker.compute_score.remote(data)
+                 # output.reward_score = result["reward_score"]
+                 # output.extra_fields["reward_extra_info"] = result["reward_extra_info"]
+-                output.reward_score = 0.0
+-                output.extra_fields["reward_extra_info"] = {}
++                # [SSQA-PATCH] was: output.reward_score = 0.0 (author hack) -> all-zero rm_scores, which verl's
++                # standard reward managers trust. Leave it None: the trainer computes rewards for the whole batch.
++                pass
+ 
+             return _InternalAgentLoopOutput(
+                 prompt_ids=prompt_output["input_ids"],

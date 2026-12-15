@@ -1,0 +1,24 @@
+# Search tool for the agent loop. The model calls it as <google_search>query</google_search> (custom parser);
+# the schema below is what the tool registry expects. Backed by DuckDuckGo (ddgs) + sqlite cache (SEARCH_CACHE_PATH).
+tools:
+  - class_name: "verl.tools.custom_search_tool.CustomSearchTool"
+    config:
+      type: native
+      num_workers: 32        # concurrent search threads (author: 120). Measured with the yandex backend:
+      rate_limit: 32         # 13.6 q/s at 32 threads, p90 2.3s. Global token bucket shared by agent-loop workers.
+      timeout: 30
+      topk: 5
+    tool_schema:
+      type: "function"
+      function:
+        name: "google_search"
+        description: "Searches for relevant information based on queries."
+        parameters:
+          type: "object"
+          properties:
+            query_list:
+              type: "array"
+              items:
+                type: "string"
+              description: "List of search queries"
+          required: ["query_list"]

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search Agent</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --surface: #ffffff; --ink: #161616; --ink2: #55544f; --muted: #8a8983; --line: #e4e3dd;
+    --accent: #2a78d6; --accent-soft: #e8f0fb; --warn: #b5470b; --warn-soft: #fdf0e8; --ok: #1f7a4d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151515; --surface: #1d1d1c; --ink: #ecebe6; --ink2: #b9b8b1; --muted: #87867f; --line: #33322f;
+            --accent: #6aa5ec; --accent-soft: #1f2a38; --warn: #f0965a; --warn-soft: #3a2619; --ok: #5cc493; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type=text] { flex: 1 1 360px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 15px; }
+  select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 14px; }
+  button { background: var(--accent); border-color: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .examples { margin: 10px 0 22px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .examples span { font-size: 12.5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink2); cursor: pointer; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; }
+  .meta { color: var(--muted); font-size: 12px; float: right; }
+  .label { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--ink2); text-transform: uppercase; }
+  .think { color: var(--ink2); white-space: pre-wrap; font-size: 13.5px; margin-top: 6px; }
+  .query { display: inline-block; margin-top: 6px; padding: 2px 8px; background: var(--accent-soft); color: var(--accent); border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; }
+  details { margin-top: 6px; } summary { cursor: pointer; color: var(--ink2); font-size: 13px; }
+  .snip { border-left: 3px solid var(--line); padding: 4px 10px; margin: 8px 0; font-size: 13px; }
+  .snip a { color: var(--accent); text-decoration: none; } .snip .sid { font-family: ui-monospace, monospace; color: var(--muted); font-size: 12px; }
+  .err { background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 6px 10px; margin-top: 6px; font-size: 13px; }
+  .final { border-color: var(--accent); }
+  .answer { font-size: 20px; font-weight: 600; margin: 4px 0 8px; }
+  .cites { font-size: 13px; color: var(--ink2); }
+  .cites a { color: var(--accent); }
+  .summary { color: var(--muted); font-size: 12.5px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Search Agent</h1>
+  <div class="sub" id="sub">Agent runtime + MCP tools · our RL-trained 1.7B model or other backends</div>
+  <form id="f">
+    <input type="text" id="q" placeholder="Ask a factual question…" autocomplete="off">
+    <select id="agent"></select>
+    <button id="go">Ask</button>
+  </form>
+  <label id="clarifyBox" style="display:none; font-size:13px; color:var(--ink2); margin-top:8px">
+    <input type="checkbox" id="clarify"> Ask a clarifying question first if the question looks ambiguous (one search + DeepSeek)
+  </label>
+  <div class="examples" id="ex"></div>
+  <div id="out"></div>
+</main>
+<script>
+const EX = ["Who wrote the novel Rebecca?", "《永不放弃你》这首歌的演唱者是谁？", "What year did the Berlin Wall fall?", "Who invented the Analytical Engine?"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const snippets = {};
+function parseSnippets(text) {
+  const re = /<snippet id=["“]?(S_[A-Za-z0-9]+)["”]?>\s*Title: (.*)\nURL: (.*)\nText: ([\s\S]*?)\n<\/snippet>/g; const out = []; let m;
+  while ((m = re.exec(text))) { const s = {id: m[1], title: m[2], url: m[3], text: m[4]}; snippets[s.id] = s; out.push(s); }
+  return out;
+}
+function card(html, cls = "") { const d = document.createElement("div"); d.className = "card " + cls; d.innerHTML = html; $("#out").appendChild(d); return d; }
+function onEvent(e) {
+  if (e.kind === "llm") {
+    const text = e.text || "";
+    const think = (text.match(/<think>([\s\S]*?)<\/think>/) || [, e.reasoning || ""])[1].trim();
+    const q = (text.match(/<google_search>\s*([\s\S]*?)\s*<\/google_search>/) || [])[1];
+    const calls = (e.tool_calls || []).map(c => `<span class="query">${esc(c.name)} ${esc(c.arguments)}</span>`).join(" ");
+    card(`<span class="meta">${e.latency}s · ${e.completion_tokens ?? "?"} tok</span><div class="label">Model · turn ${e.turn}</div>
+          ${think ? `<div class="think">${esc(think)}</div>` : ""}${q ? `<span class="query">search: ${esc(q)}</span>` : ""}${calls}
+          ${e.forced_fallback ? `<div class="err">search budget exhausted → fallback answer</div>` : ""}`);
+  } else if (e.kind === "tool") {
+    const sn = parseSnippets(e.result || "");
+    card(`<span class="meta">${e.latency}s${e.attempts > 1 ? ` · ${e.attempts} attempts` : ""}</span><div class="label">Tool · ${esc(e.name)}</div>
+          <span class="query">${esc(JSON.stringify(e.args))}</span>
+          ${e.error ? `<div class="err">${esc(e.error)}: ${esc((e.result || "").slice(0, 160))}</div>` : ""}
+          ${sn.length ? `<details><summary>${sn.length} snippets</summary>${sn.map(s => `<div class="snip"><span class="sid">${s.id}</span> <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a><div>${esc(s.text)}</div></div>`).join("")}</details>` : ""}`);
+  } else if (e.kind === "clarify_check") {
+    const p = e.probability == null ? "?" : Math.round(e.probability * 100) + "%";
+    card(`<span class="meta">${e.latency}s${e.cost_cny ? ` · ¥${e.cost_cny.toFixed(4)}` : ""}</span><div class="label">Ambiguity check</div>
+          <div class="think">P(ambiguous) = ${p} → ${e.ambiguous ? "ask the user" : "answer directly"}</div>
+          ${(e.interpretations || []).map(i => `<div class="snip">${esc(i.interpretation)} → <b>${esc(i.answer)}</b></div>`).join("")}`);
+  } else if (e.kind === "final" && e.status === "clarify") {
+    const d = card(`<div class="label">Clarifying question</div><div class="think">${esc(e.clarification)}</div><div class="examples" id="opts"></div>`, "final");
+    lastOptions.forEach(o => { const s = document.createElement("span"); s.textContent = o.interpretation; s.onclick = () => { $("#q").value = o.interpretation; $("#clarify").checked = false; ask(o.interpretation); }; d.querySelector("#opts").appendChild(s); });
+  } else if (e.kind === "final") {
+    card(`<div class="label">Answer</div><div class="answer">${esc(e.answer ?? "(no answer)")}</div><div class="cites" id="cites"></div>`, "final");
+  } else if (e.kind === "error") {
+    card(`<div class="err">${esc(e.error)}</div>`);
+  } else if (e.kind === "summary") {
+    const ans = (lastText.match(/<answer>([\s\S]*?)<\/answer>/) || [, ""])[1];
+    const used = Object.keys(snippets).filter(id => ans.includes(id));
+    if ($("#cites")) $("#cites").innerHTML = used.length ? "Sources: " + used.map(id => `<a href="${esc(snippets[id].url)}" target="_blank" rel="noopener">${esc(snippets[id].title || id)}</a>`).join(" · ") : "";
+    $("#out").insertAdjacentHTML("beforeend", `<div class="summary">${e.latency_s}s total (model ${e.llm_s}s, tools ${e.tool_s}s) · ${e.searches} searches · ${e.prompt_tokens} prompt / ${e.completion_tokens} completion tokens${e.cost_cny ? ` · ¥${e.cost_cny.toFixed(4)}` : ""}${e.tool_errors ? ` · ${e.tool_errors} tool errors` : ""}</div>`);
+  }
+}
+let lastText = "", lastOptions = [];
+async function ask(question) {
+  $("#out").innerHTML = ""; lastText = ""; lastOptions = []; for (const k in snippets) delete snippets[k];
+  $("#go").disabled = true;
+  try {
+    const r = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question, agent: $("#agent").value, clarify: $("#clarify").checked})});
+    if (!r.ok) { card(`<div class="err">${esc(await r.text())}</div>`); return; }
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    while (true) {
+      const {value, done} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let i; while ((i = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        if (chunk.startsWith("data: ")) {
+          const e = JSON.parse(chunk.slice(6));
+          if (e.kind === "llm") lastText += e.text || "";
+          if (e.kind === "clarify_check") lastOptions = e.interpretations || [];
+          onEvent(e);
+        }
+      }
+    }
+  } catch (err) { card(`<div class="err">${esc(err)}</div>`); }
+  finally { $("#go").disabled = false; }
+}
+$("#f").onsubmit = ev => { ev.preventDefault(); const q = $("#q").value.trim(); if (q) ask(q); };
+$("#ex").innerHTML = EX.map(x => `<span>${esc(x)}</span>`).join("");
+$("#ex").onclick = ev => { if (ev.target.tagName === "SPAN") { $("#q").value = ev.target.textContent; ask(ev.target.textContent); } };
+const params = new URLSearchParams(location.search);
+if (params.get("run") && params.get("id")) {        // replay a recorded trajectory from an eval run
+  fetch(`/api/trace?run=${encodeURIComponent(params.get("run"))}&id=${encodeURIComponent(params.get("id"))}`).then(r => r.json()).then(t => {
+    $("#q").value = t.question;
+    $("#out").insertAdjacentHTML("beforeend", `<div class="summary">Replay of ${esc(params.get("run"))} / ${esc(params.get("id"))} · agent ${esc(t.agent)} · gold answer: ${esc(t.gold)}</div>`);
+    for (const e of t.events) { if (e.kind === "llm") lastText += e.text || ""; if (e.kind === "clarify_check") lastOptions = e.interpretations || []; onEvent(e); }
+  });
+}
+fetch("/api/agents").then(r => r.json()).then(d => {
+  $("#agent").innerHTML = d.agents.map(a => `<option>${esc(a)}</option>`).join("");
+  $("#sub").textContent = `Agent runtime + MCP tools (${d.tools.join(", ")}) · our RL-trained 1.7B model or other backends`;
+  if (d.clarify) $("#clarifyBox").style.display = "block";
+});
+</script>
+</body>
+</html>

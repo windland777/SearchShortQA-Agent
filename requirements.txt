@@ -1,0 +1,12 @@
+ddgs==9.16.1
+fastapi
+httpx
+mcp==1.30.0
+openai==1.109.1
+pandas
+pydantic
+pyyaml
+pytest
+trafilatura==2.3.1
+transformers==4.57.6
+uvicorn
