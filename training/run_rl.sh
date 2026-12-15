@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 # SearchShortQA GRPO on a single RTX 5090 Laptop (24GB): multi-turn search agent, LoRA, vLLM async server.
 #
-# Differences from the author's 8xH100 script (verl/scripts/run_grpo.sh):
-#   - rollout.name=vllm (author: sglang; SGLang has no sm_120 build in our env). Requires the [SSQA-PATCH]es:
-#     stop at </google_search> + return text, and LoRA support in the async server.
-#   - LoRA instead of full fine-tuning; smaller batch / response length; judge = DeepSeek API instead of local 32B.
-#
+# Async vLLM stops at </google_search>. Apply the rollout and search patches for this protocol.
 # Usage:  EXP=<name> [MODEL=..] [STEPS=..] [BS=..] [N=..] bash run_rl.sh [extra hydra overrides]
 set -x
 WORK_DIR=$(cd "$(dirname "$0")" && pwd)

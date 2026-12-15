@@ -1,4 +1,4 @@
-"""Answer extraction and the checks used by the SearchShortQA reward."""
+"""Parse short answers, citations and the search protocol shared with training."""
 import re
 
 FALLBACK_TEXT = "Cannot determine an answer based on the available information"

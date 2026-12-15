@@ -1,5 +1,5 @@
 """Reward variants for the SearchShortQA reward-design study. Parsing / format / judge are shared with
-search_reward.py; only the way the components are combined changes.
+search_reward.py. Each variant combines these components with a different policy.
 
 Select with the hydra override  +custom_reward_function.reward_kwargs.variant=<name>
 

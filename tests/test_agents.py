@@ -1,6 +1,6 @@
 """Offline tests with fake LLMs and fake tools (no GPU, no network).
 
-  ~/venvs/agent/bin/python -m pytest -q tests
+  python -m pytest -q tests
 """
 import asyncio
 import json

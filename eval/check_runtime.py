@@ -1,9 +1,9 @@
-"""Compare runtime outputs with verl validation records for the same model.
+"""Compare runtime outputs and verl validation records for the same model.
 
   python -m eval.check_runtime runs/ssqa-sft_test eval-sft-1.7b-fixed
   python -m eval.check_runtime runs/ssqa-calib_test eval-lora-calib-s50
 
-Matches questions by text against ~/projects/ssqa_local/val_gen/<dump>/*.jsonl (the SearchShortQA final test dumps,
+Matches questions by text against training/val_gen/<dump>/*.jsonl (the SearchShortQA final test dumps,
 judged by the same DeepSeek grader) and reports: strict accuracy of both, paired McNemar, agreement of correctness,
 byte-identical outputs, and mean searches.
 """
@@ -25,7 +25,7 @@ def main() -> None:
     run, dump = sys.argv[1], sys.argv[2]
     mine = {r["question"]: r for r in map(json.loads, open(os.path.join(run, "scored.jsonl"), encoding="utf-8"))}
     ref = {}
-    for l in open(glob.glob(os.path.expanduser(f"~/projects/ssqa_local/val_gen/{dump}/*.jsonl"))[0]):
+    for l in open(glob.glob(os.path.join(os.environ.get("SSQA_ROOT", os.path.join(os.path.dirname(__file__), "..", "training")), "val_gen", dump, "*.jsonl"))[0]):
         r = json.loads(l)
         ref[q_of(r["input"])] = r
     qs = sorted(set(mine) & set(ref))

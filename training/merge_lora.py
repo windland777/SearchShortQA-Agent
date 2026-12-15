@@ -36,7 +36,7 @@ def main():
     hf_file = os.path.join(args.ckpt, "huggingface", "model.safetensors")
     shards = sorted(glob.glob(os.path.join(args.ckpt, "model_world_size_*_rank_*.pt")))
     if os.path.exists(hf_file):
-        # this verl copy saves checkpoint.save_contents=["hf_model"]: an UNMERGED PEFT state dict
+        # verl saves checkpoint.save_contents=["hf_model"]: an UNMERGED PEFT state dict
         # (base_layer weights + lora_A/lora_B), in bf16
         from safetensors.torch import load_file
         sd = load_file(hf_file)

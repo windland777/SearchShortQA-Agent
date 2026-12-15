@@ -4,7 +4,7 @@ tools:
   - class_name: "verl.tools.custom_search_tool.CustomSearchTool"
     config:
       type: native
-      num_workers: 32        # concurrent search threads (author: 120). Measured with the yandex backend:
+      num_workers: 32        # concurrent search threads. Measured with the yandex backend:
       rate_limit: 32         # 13.6 q/s at 32 threads, p90 2.3s. Global token bucket shared by agent-loop workers.
       timeout: 30
       topk: 5

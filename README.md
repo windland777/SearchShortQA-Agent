@@ -65,4 +65,16 @@ EXP=calib MODEL="$HOME/models/Qwen3-1.7B-ssqa-sft" STEPS=50 \
   REWARD=search_reward_v2.py bash run_rl.sh +custom_reward_function.reward_kwargs.variant=calib
 ```
 
-仓库不含原始问答集、逐题搜索缓存、模型权重或密钥。标签解析、搜索计分和评审模板位于训练与评测模块。比较不同策略时需固定搜索环境、提示词与评分器。未配置评审服务时可使用 JUDGE_MODE=rule 调试。
+## 数据和评测配置
+
+[数据处理](training/prepare_data.py) 从 raw/data/ 读取 RL 训练表和三个基准的来源索引，从 raw/eval/dataset/test_data.jsonl 读取测试问题。在 training/ 下依次执行 python prepare_data.py 和 python prepare_sft.py。系统会检查训练集与测试集是否重叠，并分层抽取验证题。训练和推理应使用一致的提示模板、工具协议和分词器。
+
+[评审模板](eval/grader_template.txt) 用于区分答对、答错和弃答。可使用 --grader 指定其他模板，或设置 JUDGE_MODE=rule 进行本地调试。模型评分和规则评分的结果需分开报告。搜索结果会随时间、后端与缓存变化，比较策略时应固定工具环境。原始数据、模型权重、检索缓存与凭据由运行者单独配置。
+
+[运行时一致性检查](eval/check_runtime.py) 按题面对齐 Agent 轨迹和训练时生成记录，可用 SSQA_ROOT 指定训练产物目录。
+
+## 从汇总结果作图
+
+在安装了 pandas 和 matplotlib 的环境执行以下命令，可以从已提交的指标表绘制训练曲线、组内优势分布及测试集结果图。可通过环境变量 CJK_FONT_PATH 指定中文字体文件。
+
+    python training/plot_ssqa.py metrics outputs/figures

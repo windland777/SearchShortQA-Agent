@@ -17,7 +17,7 @@ import os
 import random
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IDA = os.path.expanduser("~/projects/ida_local")
+IDA = os.environ.get("IDA_ROOT", os.path.join(ROOT, "..", "IntentDisambigRL"))
 
 
 def prepare() -> None:

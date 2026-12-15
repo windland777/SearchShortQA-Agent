@@ -210,7 +210,7 @@ def compute_score_batch(data_sources, solution_strs, ground_truths, extra_infos,
     for i in range(n):
         acc = 1.0 if verdicts[i] == "A" else 0.0
         search_r, search_n = srch[i]
-        if fmt[i] != 1.0:  # author's gating
+        if fmt[i] != 1.0:  # reserve correctness credit for valid answers
             acc, search_r = 0.0, 0.0
         out.append({
             "score": W_ACC * acc + W_FORMAT * fmt[i] + W_SEARCH * search_r,

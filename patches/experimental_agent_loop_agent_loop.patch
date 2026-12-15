@@ -6,7 +6,7 @@
                  # output.extra_fields["reward_extra_info"] = result["reward_extra_info"]
 -                output.reward_score = 0.0
 -                output.extra_fields["reward_extra_info"] = {}
-+                # [SSQA-PATCH] was: output.reward_score = 0.0 (author hack) -> all-zero rm_scores, which verl's
++                # [SSQA-PATCH] was: output.reward_score = 0.0 -> all-zero rm_scores, which verl's
 +                # standard reward managers trust. Leave it None: the trainer computes rewards for the whole batch.
 +                pass
  

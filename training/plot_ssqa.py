@@ -19,7 +19,14 @@ from matplotlib.ticker import PercentFormatter
 
 M, OUT = sys.argv[1:3]
 os.makedirs(OUT, exist_ok=True)
-for path in ["/mnt/c/Windows/Fonts/msyh.ttc", "/mnt/c/Windows/Fonts/simhei.ttf"]:
+for path in [
+    os.getenv("CJK_FONT_PATH", ""),
+    "C:/Windows/Fonts/msyh.ttc",
+    "/mnt/c/Windows/Fonts/msyh.ttc",
+    "/mnt/c/Windows/Fonts/simhei.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/System/Library/Fonts/PingFang.ttc",
+]:
     if os.path.exists(path):
         font_manager.fontManager.addfont(path)
         plt.rcParams["font.family"] = font_manager.FontProperties(fname=path).get_name()

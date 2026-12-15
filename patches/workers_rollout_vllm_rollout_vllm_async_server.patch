@@ -32,7 +32,7 @@
          max_tokens = self.config.max_model_len - len(prompt_ids)
          sampling_params["logprobs"] = 0 if sampling_params.pop("logprobs", False) else None
          sampling_params.setdefault("repetition_penalty", self.config.get("repetition_penalty", 1.0))
-+        # [SSQA-PATCH] stop right after a tool call (based on the upstream SGLang stop condition)
++        # [SSQA-PATCH] stop right after a tool call for the vLLM rollout protocol
 +        stop = os.getenv("VERL_ROLLOUT_STOP")
 +        if stop:
 +            sampling_params.setdefault("stop", stop.split("||"))

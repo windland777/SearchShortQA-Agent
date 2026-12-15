@@ -1,15 +1,13 @@
-"""Build verl datasets for the search agent from the original SearchShortQA files.
+"""Convert SearchShortQA trajectories and benchmark questions to verl records.
 
-Outputs (in --out_dir):
-  train.parquet     5046 RL questions (original prompts, + data_source / reward_model / extra_info for verl)
-  test_full.parquet 1012 eval questions rendered with the SAME system + user template as training
-  val200.parquet    200-question stratified subset of test_full for in-training validation (cheaper)
-  grader_template.txt  the author's SimpleQA-style judge prompt (A=correct / B=incorrect / C=not attempted)
+Reuse a single prompt schema across train, full test and stratified validation.
+By default scoring uses eval/grader_template.txt. To use a different rubric,
+supply --grader and the script will place it in the training data directory.
 """
 import argparse
 import json
 import os
-import re
+from pathlib import Path
 
 import pandas as pd
 
@@ -41,7 +39,8 @@ def to_verl_row(i, query, answer, system, user_tmpl, source, split):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", default=os.path.expanduser("~/projects/SearchShortQA"))
+    ap.add_argument("--src", default=Path(__file__).resolve().parents[1] / "raw")
+    ap.add_argument("--grader", type=Path, help="Path to a custom scoring template")
     ap.add_argument("--out_dir", default="data")
     ap.add_argument("--val_size", type=int, default=200)
     args = ap.parse_args()
@@ -76,15 +75,14 @@ def main():
     val = tdf.groupby(src, group_keys=False).apply(lambda g: g.sample(n=max(1, round(len(g) * frac)), random_state=0))
     val.to_parquet(f"{args.out_dir}/val{args.val_size}.parquet")
 
-    acc_util = open(f"{args.src}/verl/verl/workers/reward_manager/utils/acc_util.py", encoding="utf-8").read()
-    m = re.search(r'GRADER_en_TEMPLATE = """(.*?)""".strip\(\)', acc_util, re.DOTALL)
-    open(f"{args.out_dir}/grader_template.txt", "w", encoding="utf-8").write(m.group(1).strip())
+    if args.grader:
+        rubric = args.grader.read_text(encoding="utf-8")
+        rubric.format(question="Q", target="target", predicted_answer="prediction")
+        (Path(args.out_dir) / "grader_template.txt").write_text(rubric, encoding="utf-8")
 
     print(f"train {len(rows)} | sources {pd.Series([r['extra_info']['source'] for r in rows]).value_counts().to_dict()}")
     print(f"test_full {len(tdf)} | sources {src.value_counts().to_dict()}")
     print(f"val{args.val_size} {len(val)} | sources {val['extra_info'].map(lambda e: e['source']).value_counts().to_dict()}")
-    placeholders = re.findall(r"{(\w+)}", m.group(1))  # (no backslashes inside f-string expressions on py3.10)
-    print(f"grader template {len(m.group(1))} chars; placeholders: {placeholders}")
 
 
 if __name__ == "__main__":

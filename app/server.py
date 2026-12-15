@@ -1,6 +1,6 @@
 """Web demo: ask a question, watch the agent think / search / answer live.
 
-  ~/venvs/agent/bin/uvicorn app.server:app --port 7860
+  uvicorn app.server:app --port 7860
   open http://127.0.0.1:7860
 
 POST /api/ask {"question", "agent"} streams Server-Sent Events, one per trace event (llm turn, tool call, final answer),

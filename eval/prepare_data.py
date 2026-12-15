@@ -10,7 +10,7 @@ import random
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SSQA = os.path.expanduser("~/projects/ssqa_local")
+SSQA = os.environ.get("SSQA_ROOT", os.path.join(ROOT, "training"))
 
 
 def main() -> None:

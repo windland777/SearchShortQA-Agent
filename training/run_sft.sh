@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# SFT (cold start) for the search agent: Qwen3-1.7B + LoRA on the author's 3k search trajectories, single 5090.
+# SFT (cold start) for the search agent: Qwen3-1.7B + LoRA on 3k search trajectories, single 5090.
 # Loss only on assistant turns (verl MultiTurnSFTDataset); tool responses are context, not targets.
-# Author: LlamaFactory full FT of Qwen3-8B, ZeRO-3, lr 1e-5, 4 epochs, cutoff 10240.
 #
 # Usage: EXP=sft-1.7b [MODEL=..] [EPOCHS=2] [LR=1e-4] bash run_sft.sh
 set -x

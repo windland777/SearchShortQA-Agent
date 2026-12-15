@@ -21,7 +21,7 @@
 +                        max_results=top_k,  # [SSQA-PATCH-BACKEND] was 10 (only top_k are kept; extra results may need a 2nd page request)
                          timelimit=None,
 -                        ddgs_backend=ddgs_backend
-+                        backend=ddgs_backend  # [SSQA-PATCH-BACKEND] author passed ddgs_backend=, silently ignored by ddgs (**kwargs)
++                        backend=ddgs_backend  # [SSQA-PATCH-BACKEND] ddgs ignores the ddgs_backend keyword (**kwargs)
                      )
                      single_result = [{'query': query, **x} for x in single_result]
                      return single_result

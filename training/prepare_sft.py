@@ -1,12 +1,11 @@
-"""Convert the author's SFT trajectories into verl multi-turn SFT data.
+"""Convert search trajectories into verl multi-turn SFT data.
 
 Source: data/sft_train_filter_data.jsonl (3248 rows: query, answer, response, full_response, pred).
 `full_response` is one string:  <think>..</think> <google_search>q</google_search> <tool_response>snippets</tool_response>
                                 <think>..</think> ... <answer>..<cite ..>..</cite></answer>
 It is split into the same message structure the RL agent loop produces, so SFT and RL see identical formats:
     system, user, assistant(think+search), tool(snippets), assistant(think+search), tool, ..., assistant(think+answer)
-verl's MultiTurnSFTDataset puts loss only on assistant turns -> tool responses are excluded from the loss
-(the author used a modified LlamaFactory with `mask_span_types: tool_response` for the same purpose).
+verl's MultiTurnSFTDataset puts loss only on assistant turns -> tool responses are excluded from the loss.
 
 Samples that do not parse cleanly or exceed --max_tokens are dropped (truncating would teach unfinished answers).
 """
@@ -44,7 +43,7 @@ def split_trajectory(full):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", default=os.path.expanduser("~/projects/SearchShortQA/data/sft_train_filter_data.jsonl"))
+    ap.add_argument("--src", default=os.path.join(os.path.dirname(__file__), "..", "raw/data/sft_train_filter_data.jsonl"))
     ap.add_argument("--rl_train", default="data/train.parquet", help="to reuse the exact RL system/user prompt")
     ap.add_argument("--model", default=os.path.expanduser("~/models/Qwen3-1.7B"))
     ap.add_argument("--max_tokens", type=int, default=6144)

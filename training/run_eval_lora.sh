@@ -7,8 +7,7 @@
 # (only 8-21% of weights change at all). The merged model is a heavily attenuated policy.
 #
 # Usage: bash run_eval_lora.sh <exp-name>:<.../global_step_N> [...]
-export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/lib/wsl/lib"
-source ~/venvs/verl/bin/activate
+# Run in the same Python environment as run_rl.sh.
 cd "$(dirname "$0")"
 for spec in "$@"; do
   EXP=${spec%%:*}; CK=${spec#*:}

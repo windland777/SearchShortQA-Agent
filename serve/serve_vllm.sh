@@ -10,7 +10,7 @@
 # agents: 4-6 of 20 trajectories degenerate into "the the the ..." / whitespace; 0 of 20 with it off or sequential).
 set -e
 WHICH=${1:-ssqa}
-VLLM=$HOME/venvs/verl/bin/vllm
+VLLM=${VLLM:-vllm}
 export VLLM_LOGGING_LEVEL=${VLLM_LOGGING_LEVEL:-WARNING}
 case $WHICH in
   ssqa)
